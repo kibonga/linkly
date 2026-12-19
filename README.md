@@ -36,7 +36,7 @@ URL shortener sa analitikom: poliglot mikroservisi (Go, Node/TS, Python) na loka
 
 ## Faze
 
-Svaka faza je praktična vežba za odgovarajući modul Kubernetes teme (KIA = "Kubernetes in Action", 2. izd.).
+Razbijeno na tikete sa DoD: [docs/backlog.md](docs/backlog.md). Svaka faza je praktična vežba za odgovarajući modul Kubernetes teme (KIA = "Kubernetes in Action", 2. izd.).
 
 | Faza | Šta gradim | k8s objekti | Modul / KIA pogl. | Status |
 |---|---|---|---|---|
