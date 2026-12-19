@@ -50,6 +50,7 @@ Razbijeno na tikete sa DoD: [docs/backlog.md](docs/backlog.md). Svaka faza je pr
 | 7 | Postgres kao StatefulSet, worker Deployment, report CronJob, NATS preko Helm-a | StatefulSet, Job/CronJob, (DaemonSet) | 7 (16–18) | ⬜ |
 | 8 | Podaci preživljavaju brisanje pod-a | PV, PVC, StorageClass | 8 (10) | ⬜ |
 | + | Kustomize overlays dev/prod, sopstveni Helm chart, HPA, RBAC za worker | | van knjige | ⬜ |
+| 10 | TLS i mTLS: PKI klastera, sopstveni CA, TLS na ingress-u, mTLS između servisa, cert-manager, service mesh | Secret `kubernetes.io/tls`, cert-manager `Issuer`/`Certificate` | van knjige (L-1001 posle modula 1) | ⬜ |
 
 ## Pravila
 

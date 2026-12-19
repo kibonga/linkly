@@ -180,6 +180,28 @@ Konvencije:
 
 ---
 
+## Ep 10: TLS i mTLS
+
+**Cilj:** razumeti lanac poverenja (CA → sertifikat → SAN → verifikacija) i mTLS, prvo na PKI-ju samog klastera, pa ručno na svojim servisima, pa automatizovano (cert-manager, service mesh). Ovo je realna produkciona potreba, ne opciono.
+**Preduslov:** L-1001 posle modula 1; L-1002…1006 posle Epa 5 (Service DNS imena = SAN); L-1007…1009 posle Epa 9 (Helm).
+
+| ID | Tiket | DoD | Status |
+|---|---|---|---|
+| L-1001 | Anatomija PKI-ja klastera | Za kubeconfig klijentski sertifikat, `apiserver.crt` i `apiserver-kubelet-client.crt` (u kind node-u, `/etc/kubernetes/pki`): subject, issuer, SAN, rok; ko kome dokazuje identitet; nacrtan lanac poverenja. Objašnjeno kako CN/O iz kubeconfig sertifikata postaju korisnik/grupa za RBAC. | ⬜ |
+| L-1002 | Sopstveni CA ručno | Root CA + server sertifikat za shortener sa SAN = DNS ime Service-a (kratko i puno ime), `openssl` (ili `step`/`cfssl`); objašnjeno zašto CN nije dovoljan i šta je SAN. Ključevi van git-a. | ⬜ |
+| L-1003 | TLS na ingress-u | `https://linkly.localhost` sa sertifikatom iz L-1002 u Secret-u tipa `kubernetes.io/tls`; browser/`curl` veruje tek uz uvezen CA (`--cacert`). | ⬜ |
+| L-1004 | Servis-servis TLS ručno | web → shortener preko HTTPS-a; klijent ima CA (ConfigMap) i proverava server sertifikat. Zapisane tačne poruke greške za: pogrešan SAN, istekao sertifikat, nepoznat CA. | ⬜ |
+| L-1005 | mTLS ručno | Shortener traži klijentski sertifikat; samo web i stats-api imaju sertifikat potpisan CA-om; `curl` bez njega pada na handshake-u. Konfiguracija u sva tri jezika (Go `tls.Config`, Node `https`/`tls`, Python `ssl`). | ⬜ |
+| L-1006 | TLS prema zavisnostima | Postgres sa `sslmode=verify-full`; NATS sa TLS-om (i opciono klijentskim sertifikatima). | ⬜ |
+| L-1007 | cert-manager | Ručni CA zamenjen cert-manager-om (CA `Issuer`), sertifikati kao `Certificate` objekti sa automatskom obnovom. Drill: kratak rok → posmatraj rotaciju; ko primeti novi sertifikat (env ne, mount da, proces možda tek posle reload-a). | ⬜ |
+| L-1008 | Service mesh mTLS | Linkerd (ili Istio ambient) uključi mTLS između pod-ova bez izmene koda; poređenje sa L-1005: šta je mesh preuzeo, gde živi sertifikat (sidecar / node proxy), šta aplikacija više ne vidi, kako se proverava da je saobraćaj zaista šifrovan. | ⬜ |
+| L-1009 | Rotacija i istek | Šta se desi kad istekne leaf, a šta kad istekne CA; rotacija CA bez prekida (bundle starog i novog CA). | ⬜ |
+
+**Drill:** pogrešan SAN; istekao sertifikat; klijent bez CA; server šalje leaf bez intermediate-a; mTLS klijent bez sertifikata; sertifikat rotiran, a proces drži stari u memoriji.
+**Pitanje epa:** ko u svakoj vezi dokazuje identitet kome, čime (koji sertifikat, koji CA) i gde to vidim (`openssl s_client`, logovi, k9s)?
+
+---
+
 ## Zatvaranje
 
-Kad su epovi 0–8 gotovi: `retro.md` u vault-u (`projects/linkly/`), mehanizmi iz drill-ova u `Kubernetes/_Pitfalls - Kubernetes.md`, recap prebačen u Done.
+Kad su epovi 0–8 i 10 gotovi: `retro.md` u vault-u (`projects/linkly/`), mehanizmi iz drill-ova u `Kubernetes/_Pitfalls - Kubernetes.md`, recap prebačen u Done.

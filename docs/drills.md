@@ -22,6 +22,7 @@ Jedan unos po drill-u. Cilj je prepoznavanje obrasca: koji simptom u `k9s`/`kube
 - Faza 5: pogrešan selector u Service-u → prazni Endpoints → 503; pogrešan port/targetPort.
 - Faza 6: rollout sa lošim image-om → zaglavljen rollout, `kubectl rollout undo`; `kubectl delete pod` na Deployment-u (vraća se).
 - Faza 7–8: brisanje Postgres pod-a sa i bez PVC-a.
+- Ep 10: pogrešan SAN, istekao sertifikat, nepoznat CA, nedostaje intermediate, mTLS klijent bez sertifikata, rotiran sertifikat koji proces ne vidi.
 
 ## Unosi
 
