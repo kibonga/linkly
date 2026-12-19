@@ -1,0 +1,34 @@
+# kind cluster for linkly (ticket L-101).
+#
+# Create:  kind create cluster --name linkly --config kind/kind-config.yaml
+# Delete:  kind delete cluster --name linkly
+#
+# Every "node" below is a Docker container running kubelet + containerd.
+# Port mappings are Docker port publishes on that container, so they can only
+# be set at creation time: changing them means recreating the cluster.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  # Control plane: API server, etcd, scheduler, controller-manager.
+  # Keeps its NoSchedule taint (multi-node cluster), so app pods and the
+  # internet-facing ingress controller stay off it.
+  - role: control-plane
+  # Entry node: the only one with ports 80/443 published to the host.
+  # The ingress controller (Epic 5) is pinned here with a nodeSelector on
+  # the label below. Single entry point: stopping this node cuts ingress.
+  - role: worker
+    labels:
+      ingress-ready: "true"
+    extraPortMappings:
+      # host 127.0.0.1:80  -> node container :80
+      - containerPort: 80
+        hostPort: 80
+        listenAddress: "127.0.0.1"   # not reachable from the LAN
+        protocol: TCP
+      # host 127.0.0.1:443 -> node container :443 (TLS, Epic 10)
+      - containerPort: 443
+        hostPort: 443
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+  # Plain worker: app pods only. Use this one for "node down" drills.
+  - role: worker

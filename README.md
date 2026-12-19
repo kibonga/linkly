@@ -92,7 +92,7 @@ services/
 deploy/
   base/               hand-written manifests
   overlays/           kustomize dev / prod (phase 9)
-kind/cluster.yaml     cluster config with ingress port mappings
+kind/kind-config.yaml cluster config with ingress port mappings
 docs/
   backlog.md          phases broken into tickets with acceptance criteria
   drills.md           failure drill log
