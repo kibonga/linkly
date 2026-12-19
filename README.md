@@ -1,72 +1,107 @@
 # linkly
 
-URL shortener sa analitikom: poliglot mikroservisi (Go, Node/TS, Python) na lokalnom `kind` klasteru. Domen je namerno jednostavan, cilj je učenje Kubernetes-a (Pod, probe, labele, ConfigMap/Secret, Service, Ingress/Gateway API, Deployment, StatefulSet, CronJob, PVC), uz `k9s` za posmatranje.
+> A polyglot URL shortener with click analytics, built as a hands-on lab for learning **Kubernetes** from a developer's point of view.
 
-## Arhitektura
+![status](https://img.shields.io/badge/status-phase%200-lightgrey)
+![k8s](https://img.shields.io/badge/kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)
+![go](https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white)
+![node](https://img.shields.io/badge/Node.js%20%2F%20TS-339933?logo=nodedotjs&logoColor=white)
+![python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 
+The domain is deliberately boring. The point is the platform: every Kubernetes concept (pods, probes, labels, ConfigMaps/Secrets, Services, Ingress/Gateway API, Deployments, StatefulSets, CronJobs, PVCs, TLS/mTLS) gets introduced on a system where services written in different languages actually talk to each other, synchronously over HTTP and asynchronously over a message bus. Everything runs locally on [kind](https://kind.sigs.k8s.io/) and is observed with [k9s](https://k9scli.io/).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([Browser]) -->|linkly.localhost| ingress[Ingress / Gateway]
+
+    ingress -->|/ , /api| web["web<br/>Node / TS"]
+    ingress -->|/r/:code| shortener["shortener<br/>Go"]
+
+    web -->|HTTP| shortener
+    web -->|HTTP| stats["stats-api<br/>Python / FastAPI"]
+
+    shortener --> redis[(Redis<br/>cache)]
+    shortener --> pg[(Postgres)]
+    shortener -->|click event| nats{{NATS JetStream}}
+
+    nats --> worker["analytics-worker<br/>Python"]
+    worker --> pg
+    stats --> pg
+
+    report["report<br/>Python CronJob"] --> pg
 ```
-                 Ingress / Gateway (linkly.localhost)
-                 /                 \
-          /  (UI, API)          /r/<code> (redirect)
-               |                     |
-        web  [Node/TS] ──HTTP──► shortener [Go] ──► Postgres (StatefulSet + PVC)
-           │                         │   └──────► Redis (keš)
-           │                         │ publish "click" event
-           │                         ▼
-           │                   NATS JetStream
-           │                         │ consume
-           │                         ▼
-           │               analytics-worker [Python] ──► Postgres (agregati)
-           │
-           └──HTTP──► stats-api [Python/FastAPI] ──► Postgres (čitanje agregata)
 
-        report [Python, CronJob]: jednom dnevno čita agregate i pravi izveštaj
-```
-
-| Servis | Jezik | Uloga | k8s objekat (cilj) |
+| Component | Language | Responsibility | Kubernetes shape (target) |
 |---|---|---|---|
-| `web` | Node/TS | UI + BFF, spaja pozive ka shortener i stats-api | Deployment + Service + Ingress |
-| `shortener` | Go | kreira kratke linkove, redirect, objavljuje click event | Deployment + Service |
-| `analytics-worker` | Python | troši click evente iz NATS-a, upisuje agregate | Deployment (bez Service-a) |
-| `stats-api` | Python/FastAPI | čita agregate za grafikone | Deployment + Service |
-| `report` | Python | dnevni izveštaj | CronJob |
-| Postgres | — | trajni podaci | StatefulSet + PVC (ručno pisan) |
-| Redis | — | keš za redirect | Deployment + Service |
+| `web` | Node / TypeScript | UI + backend-for-frontend | Deployment, Service, Ingress |
+| `shortener` | Go | create short links, redirect, publish click events | Deployment, Service |
+| `analytics-worker` | Python | consume click events, write aggregates | Deployment (no Service) |
+| `stats-api` | Python / FastAPI | serve aggregates for charts | Deployment, Service |
+| `report` | Python | daily report | CronJob |
+| Postgres | — | persistent data | StatefulSet + PVC, hand-written |
+| Redis | — | redirect cache | Deployment, Service |
 | NATS JetStream | — | message bus | Helm chart (StatefulSet + PVC) |
 
-## Faze
+## Roadmap
 
-Razbijeno na tikete sa DoD: [docs/backlog.md](docs/backlog.md). Svaka faza je praktična vežba za odgovarajući modul Kubernetes teme (KIA = "Kubernetes in Action", 2. izd.).
+Each phase introduces one group of Kubernetes concepts. The detailed tickets with acceptance criteria are in [`docs/backlog.md`](docs/backlog.md).
 
-| Faza | Šta gradim | k8s objekti | Modul / KIA pogl. | Status |
-|---|---|---|---|---|
-| 0 | Servisi rade lokalno u `docker compose`, svaki ima `/healthz` i `/ready` | — | — | ⬜ |
-| 1 | Svaki servis kao goli Pod, `kind load docker-image`, `kubectl port-forward` | Pod, Namespace | 1 (3, 4) | ⬜ |
-| 2 | Probe, init kontejner koji čeka Postgres, requests/limits | liveness/readiness/startup, initContainers | 2 (5, 6) | ⬜ |
-| 3 | Labele `app`, `tier`, `lang`; namespace-i `linkly-dev` / `linkly-prod` | labels, selectors | 3 (7) | ⬜ |
-| 4 | Nijedan URL ni lozinka nisu hardkodovani | ConfigMap, Secret, env, volume mount | 4 (8, 9) | ⬜ |
-| 5 | Otkrivanje servisa preko DNS-a, spoljni ulaz | Service (ClusterIP), Ingress / Gateway API | 5 (11, 12, 13) | ⬜ |
-| 6 | Pod → Deployment, rolling update v1→v2, rollback | ReplicaSet, Deployment | 6 (14, 15) | ⬜ |
-| 7 | Postgres kao StatefulSet, worker Deployment, report CronJob, NATS preko Helm-a | StatefulSet, Job/CronJob, (DaemonSet) | 7 (16–18) | ⬜ |
-| 8 | Podaci preživljavaju brisanje pod-a | PV, PVC, StorageClass | 8 (10) | ⬜ |
-| + | Kustomize overlays dev/prod, sopstveni Helm chart, HPA, RBAC za worker | | van knjige | ⬜ |
-| 10 | TLS i mTLS: PKI klastera, sopstveni CA, TLS na ingress-u, mTLS između servisa, cert-manager, service mesh | Secret `kubernetes.io/tls`, cert-manager `Issuer`/`Certificate` | van knjige (L-1001 posle modula 1) | ⬜ |
+| Phase | What gets built | Kubernetes concepts | Status |
+|---|---|---|---|
+| 0 | Services run locally with `docker compose`; health endpoints, graceful shutdown | — | ⬜ |
+| 1 | Every service as a bare Pod on a multi-node kind cluster | Pod, Namespace, image loading | ⬜ |
+| 2 | Health checks, init containers, resource requests/limits | liveness / readiness / startup probes, QoS | ⬜ |
+| 3 | Consistent labeling, dev and prod namespaces | labels, selectors, annotations | ⬜ |
+| 4 | Zero hard-coded config or credentials | ConfigMap, Secret, Downward API | ⬜ |
+| 5 | Service discovery over DNS, external access | Service, EndpointSlice, Ingress / Gateway API | ⬜ |
+| 6 | Zero-downtime rolling updates and rollbacks | ReplicaSet, Deployment | ⬜ |
+| 7 | Stateful and batch workloads | StatefulSet, Job, CronJob, DaemonSet | ⬜ |
+| 8 | Data survives pod deletion | PersistentVolume, PVC, StorageClass | ⬜ |
+| 9 | Packaging and operations | Kustomize, Helm, HPA, RBAC | ⬜ |
+| 10 | Encryption and identity between everything | cluster PKI, own CA, TLS at the edge, mTLS (by hand → cert-manager → service mesh) | ⬜ |
 
-## Pravila
+## Ground rules
 
-1. **YAML ručno do faze 6.** Helm samo za tuđi softver (NATS) i kao završna vežba (sopstveni chart).
-2. **Svaka faza ima drill pokvari → popravi**, posmatran u `k9s`. Zapis u [docs/drills.md](docs/drills.md): simptom → mehanizam → komanda kojom je potvrđeno.
-3. **Servisi su tanki** (~100–200 linija). Ako raste preko toga, gradim aplikaciju umesto da učim k8s.
-4. **Poseban kind klaster `linkly`** (ne `kia` iz knjige), sa port mapping-om za ingress zadatim pri kreiranju.
-5. **Ingress controller:** community ingress-nginx je penzionisan (bez release-a i security fix-eva posle marta 2026). Izbor pri fazi 5: Traefik ili Gateway API implementacija (npr. Envoy Gateway).
+1. **Hand-written YAML first.** Helm is used only for third-party software (NATS) until phase 9, when the project gets its own chart.
+2. **Break it, then fix it.** Every phase includes failure drills (wrong selector, failing probe, OOM kill, missing Secret, bad certificate...). Each one is logged in [`docs/drills.md`](docs/drills.md) as *symptom → mechanism → command that proved it*.
+3. **Thin services.** Roughly 100–200 lines each. If a service grows beyond that, it's an application project, not a Kubernetes one.
+4. **Dedicated cluster.** A kind cluster named `linkly`, with ingress port mappings defined at creation time.
 
-## Struktura (planirana)
+## Getting started
+
+> 🚧 Phase 0 is in progress. Run instructions will land here as the phases are completed.
+
+Prerequisites:
+
+- [Docker](https://docs.docker.com/get-docker/)
+- [kind](https://kind.sigs.k8s.io/docs/user/quick-start/#installation), [kubectl](https://kubernetes.io/docs/tasks/tools/)
+- [k9s](https://k9scli.io/topics/install/), [Helm](https://helm.sh/docs/intro/install/) (from phase 7)
+- Go, Node.js, Python 3 for local development
+
+## Repository layout
 
 ```
-services/{web,shortener,analytics-worker,stats-api,report}/   # kod + Dockerfile
-deploy/base/          # goli YAML po fazama
-deploy/overlays/      # kasnije: kustomize dev/prod
-kind/cluster.yaml     # extraPortMappings 80/443
-Makefile              # build, kind-load, apply, drill-*
-docs/drills.md        # dnevnik pokvari → popravi
+services/
+  shortener/          Go
+  web/                Node / TypeScript
+  analytics-worker/   Python
+  stats-api/          Python / FastAPI
+  report/             Python
+deploy/
+  base/               hand-written manifests
+  overlays/           kustomize dev / prod (phase 9)
+kind/cluster.yaml     cluster config with ingress port mappings
+docs/
+  backlog.md          phases broken into tickets with acceptance criteria
+  drills.md           failure drill log
+Makefile              build, load images into kind, apply, drills
 ```
+
+The layout is the plan. Directories appear as the phases that need them begin.
+
+## Notes
+
+- **Ingress controller:** the community `ingress-nginx` project was retired in March 2026 (no further releases or security fixes). Phase 5 will use Traefik or a Gateway API implementation such as Envoy Gateway instead.
+- `docs/` is written in Serbian, since it doubles as my study notes.
