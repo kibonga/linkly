@@ -1,0 +1,16 @@
+# deps / build
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+bin/
+
+# secrets
+.env
+*.secret.yaml
+
+# editor / os
+.idea/
+.vscode/
+.DS_Store
