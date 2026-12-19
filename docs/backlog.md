@@ -17,7 +17,7 @@ Conventions:
 
 | ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-001 | Repo skeleton | Directories `services/{shortener,web,analytics-worker}`, `deploy/`, `kind/`; a `Makefile` with empty `build`, `up`, `down` targets. | ⬜ |
+| L-001 | Repo skeleton | Directories `services/{shortener,web,analytics-worker}`, `deploy/`, `kind/`; a `Makefile` with empty `build`, `up`, `down` targets. | ✅ |
 | L-002 | Service contracts | `docs/contracts.md`: shortener HTTP API (`POST /api/links`, `GET /r/{code}`, `GET /api/links/{code}`), click event format (JSON fields), NATS subject. Written before any code. | ⬜ |
 | L-003 | `shortener` (Go) | `POST /api/links` returns a code; `GET /r/{code}` returns `302`; data in Postgres; Redis cache for redirects (cache-aside); `/healthz` and `/ready`; all settings from env vars. | ⬜ |
 | L-004 | Click event from shortener | Every redirect publishes an event to NATS JetStream; the redirect neither waits nor fails when NATS is unavailable (it logs the error). | ⬜ |
@@ -44,7 +44,7 @@ Conventions:
 
 | ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-101 | kind cluster `linkly` | `kind/cluster.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ⬜ |
+| L-101 | kind cluster `linkly` | `kind/kind-config.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ✅ |
 | L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ⬜ |
 | L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ⬜ |
 | L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ⬜ |
