@@ -104,4 +104,3 @@ The layout is the plan. Directories appear as the phases that need them begin.
 ## Notes
 
 - **Ingress controller:** the community `ingress-nginx` project was retired in March 2026 (no further releases or security fixes). Phase 5 will use Traefik or a Gateway API implementation such as Envoy Gateway instead.
-- `docs/` is written in Serbian, since it doubles as my study notes.

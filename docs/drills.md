@@ -1,29 +1,29 @@
-# Drills: pokvari → popravi
+# Drills: break it → fix it
 
-Jedan unos po drill-u. Cilj je prepoznavanje obrasca: koji simptom u `k9s`/`kubectl` vodi do kog mehanizma.
+One entry per drill. The goal is pattern recognition: which symptom in `k9s` / `kubectl` points to which mechanism.
 
-## Šablon
+## Template
 
 ```
-### <faza> — <kratak naziv>
-**Pokvario:** šta sam tačno promenio.
-**Simptom:** šta se vidi (status pod-a, events, logs, HTTP odgovor).
-**Mehanizam:** zašto (ko u lancu API server → kontroler → kubelet → runtime je reagovao i kako).
-**Potvrda:** komanda + relevantan izlaz.
-**Popravka:** šta je vratilo stanje.
+### <phase> — <short name>
+**Broke:** what exactly I changed.
+**Symptom:** what is visible (pod status, events, logs, HTTP response).
+**Mechanism:** why (who in the chain API server → controller → kubelet → runtime reacted, and how).
+**Proof:** command + relevant output.
+**Fix:** what restored the state.
 ```
 
-## Planirani drill-ovi
+## Planned drills
 
-- Faza 1: pogrešan image tag → `ImagePullBackOff`; `kubectl delete pod` na golom Pod-u (niko ga ne vraća).
-- Faza 2: readiness proba pada → `Running` ali 0/1 READY; premali memory limit → `OOMKilled` / `CrashLoopBackOff`.
-- Faza 3: selector koji ne pogađa nijednu labelu.
-- Faza 4: obrisan Secret → `CreateContainerConfigError`; izmena ConfigMap-e: env vs mount (ko vidi promenu).
-- Faza 5: pogrešan selector u Service-u → prazni Endpoints → 503; pogrešan port/targetPort.
-- Faza 6: rollout sa lošim image-om → zaglavljen rollout, `kubectl rollout undo`; `kubectl delete pod` na Deployment-u (vraća se).
-- Faza 7–8: brisanje Postgres pod-a sa i bez PVC-a.
-- Ep 10: pogrešan SAN, istekao sertifikat, nepoznat CA, nedostaje intermediate, mTLS klijent bez sertifikata, rotiran sertifikat koji proces ne vidi.
+- Phase 1: wrong image tag → `ImagePullBackOff`; `kubectl delete pod` on a bare Pod (nothing brings it back).
+- Phase 2: failing readiness probe → `Running` but 0/1 READY; memory limit too low → `OOMKilled` / `CrashLoopBackOff`.
+- Phase 3: a selector that matches no labels.
+- Phase 4: deleted Secret → `CreateContainerConfigError`; ConfigMap change: env vs mount (who sees the change).
+- Phase 5: wrong selector in a Service → empty Endpoints → 503; wrong port / targetPort.
+- Phase 6: rollout with a bad image → stuck rollout, `kubectl rollout undo`; `kubectl delete pod` on a Deployment (it comes back).
+- Phase 7–8: deleting the Postgres pod with and without a PVC.
+- Phase 10: wrong SAN, expired certificate, unknown CA, missing intermediate, mTLS client without a certificate, rotated certificate the process doesn't pick up.
 
-## Unosi
+## Entries
 
-_(još nema)_
+_(none yet)_

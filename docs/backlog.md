@@ -1,207 +1,207 @@
 # Backlog
 
-Projekat je razbijen na epove (faze) i tikete, kao pravi projekat. Svaki tiket ima **DoD** (definition of done): proverljiv kriterijum, bez "otprilike radi". Tiket se radi jedan po jedan, a status se ažurira ovde: ⬜ / 🔄 / ✅.
+The project is broken into epics (phases) and tickets, like a real project. Every ticket has a **DoD** (definition of done): a verifiable criterion, not "kind of works". Tickets are done one at a time, and their status is tracked here: ⬜ / 🔄 / ✅.
 
-Konvencije:
-- ID: `L-<faza><redni>`, npr. `L-003`, `L-104`.
-- Grana po tiketu ili po epu (`feat/L-003-shortener`), merge u `main` kad je DoD ispunjen.
-- **Preduslov** = šta iz knjige ili ranijih tiketa treba pre početka. Epovi 1+ ne kreću pre teorije i kviza odgovarajućeg modula.
-- **Hint** je pravac, ne rešenje. Kad zapneš, traži sledeći hint.
+Conventions:
+- ID: `L-<phase><number>`, e.g. `L-003`, `L-104`.
+- One branch per ticket or per epic (`feat/L-003-shortener`), merged into `main` once the DoD is met.
+- **Prerequisite** = what has to be read or done before starting. "KIA" = *Kubernetes in Action*, 2nd edition (Lukša, Conner). Epics 1+ don't start before the matching chapters are studied.
+- **Hint** gives a direction, not a solution.
 
 ---
 
-## Ep 0: Servisi lokalno (bez k8s)
+## Epic 0: Services locally (no Kubernetes)
 
-**Cilj:** tri osnovna servisa rade u `docker compose` i komuniciraju. Posle ovog epa kod se skoro ne menja, sve ostalo je k8s.
-**Preduslov:** ništa, može paralelno sa KIA pogl. 2–3.
+**Goal:** the three core services run in `docker compose` and talk to each other. After this epic the code barely changes; everything else is Kubernetes.
+**Prerequisite:** none.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-001 | Skelet repoa | Folderi `services/{shortener,web,analytics-worker}`, `deploy/`, `kind/`; `Makefile` sa praznim target-ima `build`, `up`, `down`. | ⬜ |
-| L-002 | Ugovor između servisa | `docs/contracts.md`: HTTP API shortener-a (`POST /api/links`, `GET /r/{code}`, `GET /api/links/{code}`), format click eventa (JSON polja), NATS subject. Napisano pre koda. | ⬜ |
-| L-003 | `shortener` (Go) | `POST /api/links` vraća kod; `GET /r/{code}` vraća `302`; podaci u Postgres-u; Redis keš za redirect (cache-aside); `/healthz` i `/ready`; sva podešavanja iz env-a. | ⬜ |
-| L-004 | Click event iz shortener-a | Svaki redirect objavljuje event na NATS JetStream; redirect ne čeka i ne pada ako je NATS nedostupan (loguje grešku). | ⬜ |
-| L-005 | `analytics-worker` (Python) | Durable consumer na JetStream-u; upisuje brojač klikova po kodu i danu u Postgres; ack tek posle upisa; `/healthz` i `/ready` na malom HTTP portu. | ⬜ |
-| L-006 | `web` (Node/TS) | Forma za skraćivanje (zove shortener), stranica sa brojem klikova; adresa shortener-a iz env-a; `/healthz` i `/ready`. | ⬜ |
-| L-007 | Dockerfile za svaki servis | Multi-stage build; Go image < 30 MB; ne radi kao root (`USER`); `docker images` izlaz zapisan u PR/commit. | ⬜ |
-| L-008 | `docker-compose.yaml` | `make up` digne Postgres, Redis, NATS i 3 servisa; ceo tok radi: skrati link → otvori `/r/{code}` → broj klikova se poveća u web-u. | ⬜ |
-| L-009 | Graceful shutdown | Svaki servis na SIGTERM prestaje da prima nove zahteve, završi tekuće i izađe sa 0 u roku < 10 s. Provereno sa `docker stop` + `docker logs`. | ⬜ |
-| L-010 | Health semantika | `/healthz` = proces živ (ne proverava zavisnosti); `/ready` = može da služi (Postgres/NATS dostupni). Provereno: ugasi Postgres u compose → `/ready` 503, `/healthz` 200. | ⬜ |
+| L-001 | Repo skeleton | Directories `services/{shortener,web,analytics-worker}`, `deploy/`, `kind/`; a `Makefile` with empty `build`, `up`, `down` targets. | ⬜ |
+| L-002 | Service contracts | `docs/contracts.md`: shortener HTTP API (`POST /api/links`, `GET /r/{code}`, `GET /api/links/{code}`), click event format (JSON fields), NATS subject. Written before any code. | ⬜ |
+| L-003 | `shortener` (Go) | `POST /api/links` returns a code; `GET /r/{code}` returns `302`; data in Postgres; Redis cache for redirects (cache-aside); `/healthz` and `/ready`; all settings from env vars. | ⬜ |
+| L-004 | Click event from shortener | Every redirect publishes an event to NATS JetStream; the redirect neither waits nor fails when NATS is unavailable (it logs the error). | ⬜ |
+| L-005 | `analytics-worker` (Python) | Durable JetStream consumer; writes click counts per code per day to Postgres; acks only after the write; `/healthz` and `/ready` on a small HTTP port. | ⬜ |
+| L-006 | `web` (Node/TS) | Form to shorten a link (calls shortener), page with click counts; shortener address from env; `/healthz` and `/ready`. | ⬜ |
+| L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | ⬜ |
+| L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. | ⬜ |
+| L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | ⬜ |
+| L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | ⬜ |
 
-**Hint-ovi:**
-- L-003: za Go je dovoljan `net/http` iz standardne biblioteke (Go 1.22+ ima pattern-e sa metodom i path parametrima), `pgx` za Postgres, `go-redis`, `nats.go`.
-- L-004: zašto redirect ne sme da čeka NATS? Razmisli šta korisnik vidi ako bus padne.
-- L-005: šta se desi sa eventom ako worker umre između upisa i ack-a, a šta ako umre pre upisa? Zapiši odgovor u `contracts.md`.
-- L-009: ovo je osnova za rolling update u Epu 6. Pitanje za kasnije: ko šalje SIGTERM u k8s-u i koliko čeka pre SIGKILL-a?
-- L-010: ovo je osnova za Ep 2. Pitanje: zašto bi liveness koji proverava bazu bio loša ideja?
+**Hints:**
+- L-003: Go's standard `net/http` is enough (Go 1.22+ has method and path parameter patterns); `pgx` for Postgres, `go-redis`, `nats.go`.
+- L-004: why must the redirect not wait for NATS? Think about what the user sees when the bus is down.
+- L-005: what happens to an event if the worker dies between the write and the ack, and what if it dies before the write? Write the answer down in `contracts.md`.
+- L-009: this is the foundation for rolling updates in Epic 6. Question for later: who sends SIGTERM in Kubernetes, and how long does it wait before SIGKILL?
+- L-010: this is the foundation for Epic 2. Question: why would a liveness check that pings the database be a bad idea?
 
 ---
 
-## Ep 1: Prvi put na k8s (goli Pod-ovi)
+## Epic 1: First time on Kubernetes (bare Pods)
 
-**Cilj:** svaki servis radi kao Pod u sopstvenom kind klasteru; razumem put image → node → kontejner.
-**Preduslov:** Modul 1 (KIA pogl. 3, 4), Ep 0.
+**Goal:** every service runs as a Pod in its own kind cluster; understand the path image → node → container.
+**Prerequisite:** KIA ch. 3, 4; Epic 0.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-101 | kind klaster `linkly` | `kind/cluster.yaml` sa 1 control-plane + 2 worker node-a i `extraPortMappings` za 80/443; `kind get clusters` pokazuje `linkly`; context `kind-linkly`. | ⬜ |
-| L-102 | Image-i u klaster | `make kind-load` učita sve image-e; objašnjeno u commit poruci zašto `imagePullPolicy` i tag `:latest` prave problem. | ⬜ |
-| L-103 | Namespace `linkly` | Manifest za namespace; k9s podešen da ga prikazuje (`:ns`). | ⬜ |
-| L-104 | Zavisnosti kao goli Pod-ovi | Postgres, Redis, NATS kao Pod-ovi (privremeno, bez Service-a): adrese preko pod IP-a, zapisano zašto je to krhko. | ⬜ |
-| L-105 | Servisi kao goli Pod-ovi | 3 Pod manifesta pisana ručno; `kubectl port-forward` na web, ceo tok radi. | ⬜ |
-| L-106 | Istraživanje u k9s | Za jedan pod: `describe` (events), logs, shell (`s`), na kom je node-u; na node-u (`docker exec` u kind node) nađen kontejner sa `crictl ps`. | ⬜ |
+| L-101 | kind cluster `linkly` | `kind/cluster.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ⬜ |
+| L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ⬜ |
+| L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ⬜ |
+| L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ⬜ |
+| L-105 | Services as bare Pods | 3 hand-written Pod manifests; `kubectl port-forward` to web, the full flow works. | ⬜ |
+| L-106 | Exploring with k9s | For one pod: `describe` (events), logs, shell (`s`), which node it runs on; on the node (`docker exec` into the kind node) find the container with `crictl ps`. | ⬜ |
 
-**Drill:** pogrešan image tag → `ImagePullBackOff`; obriši goli Pod → niko ga ne vraća; ubij proces u kontejneru → kubelet ga restartuje (isti pod, `RESTARTS` raste).
-**Pitanje epa:** ko je u lancu API server → scheduler → kubelet → containerd odlučio na kom node-u je pod i ko je povukao image?
+**Drills:** wrong image tag → `ImagePullBackOff`; delete a bare Pod → nothing brings it back; kill the process inside the container → kubelet restarts it (same pod, `RESTARTS` goes up).
+**Epic question:** in the chain API server → scheduler → kubelet → containerd, who decided which node the pod runs on, and who pulled the image?
 
 ---
 
-## Ep 2: Pod životni ciklus i zdravlje
+## Epic 2: Pod lifecycle and health
 
-**Preduslov:** Modul 2 (KIA pogl. 5, 6).
+**Prerequisite:** KIA ch. 5, 6.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-201 | Probe | Liveness → `/healthz`, readiness → `/ready`, startup proba za servis sa sporim startom; vrednosti obrazložene u komentaru manifesta. | ⬜ |
-| L-202 | Init kontejner | `shortener` ima init kontejner koji čeka Postgres (ili radi migraciju šeme); vidljivo u k9s kao `Init:0/1`. | ⬜ |
-| L-203 | Resursi | Requests/limits za svaki kontejner; QoS klasa svakog poda zapisana (`Guaranteed`/`Burstable`/`BestEffort`). | ⬜ |
-| L-204 | Graceful shutdown u k8s-u | `terminationGracePeriodSeconds` i (po potrebi) `preStop`; provereno da brisanje poda ne prekida zahtev u toku. | ⬜ |
-| L-205 | Sidecar (opciono) | Mali log/metrics sidecar uz jedan servis, deli volume `emptyDir`. | ⬜ |
+| L-201 | Probes | Liveness → `/healthz`, readiness → `/ready`, startup probe for a slow-starting service; values justified in a manifest comment. | ⬜ |
+| L-202 | Init container | `shortener` has an init container that waits for Postgres (or runs the schema migration); visible in k9s as `Init:0/1`. | ⬜ |
+| L-203 | Resources | Requests/limits for every container; QoS class of every pod recorded (`Guaranteed` / `Burstable` / `BestEffort`). | ⬜ |
+| L-204 | Graceful shutdown in Kubernetes | `terminationGracePeriodSeconds` and (if needed) `preStop`; verified that deleting a pod does not cut an in-flight request. | ⬜ |
+| L-205 | Sidecar (optional) | A small log/metrics sidecar next to one service, sharing an `emptyDir` volume. | ⬜ |
 
-**Drill:** readiness pada (ugasi Postgres) → `Running`, `0/1 READY`; premali memory limit → `OOMKilled` → `CrashLoopBackOff` (backoff interval raste); liveness koji proverava bazu → restart oluja kad baza padne.
+**Drills:** readiness fails (stop Postgres) → `Running`, `0/1 READY`; memory limit too low → `OOMKilled` → `CrashLoopBackOff` (backoff interval grows); liveness that checks the database → restart storm when the database goes down.
 
 ---
 
-## Ep 3: Labele, selektori, namespace-i
+## Epic 3: Labels, selectors, namespaces
 
-**Preduslov:** Modul 3 (KIA pogl. 7).
+**Prerequisite:** KIA ch. 7.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-301 | Šema labela | Svi objekti imaju `app.kubernetes.io/name`, `app.kubernetes.io/part-of=linkly`, `tier` (frontend/backend/data), `lang`. Opisano u `docs/labels.md`. | ⬜ |
-| L-302 | Upiti po labelama | Komande zapisane: svi Python pod-ovi, svi `tier=data`, sve što nije frontend; isto preko k9s filtera (`/`, `-l`). | ⬜ |
-| L-303 | `linkly-dev` i `linkly-prod` | Isti manifesti primenjeni u dva namespace-a (za sada kopiranjem, ružnoća je namerna: rešava je Ep 9). | ⬜ |
-| L-304 | Annotations | Razlika labela vs anotacija na primeru (npr. `git-sha`, opis vlasnika). | ⬜ |
+| L-301 | Labeling scheme | Every object has `app.kubernetes.io/name`, `app.kubernetes.io/part-of=linkly`, `tier` (frontend/backend/data), `lang`. Described in `docs/labels.md`. | ⬜ |
+| L-302 | Label queries | Commands recorded: all Python pods, all `tier=data`, everything that is not frontend; the same via k9s filters (`/`, `-l`). | ⬜ |
+| L-303 | `linkly-dev` and `linkly-prod` | The same manifests applied to two namespaces (by copying for now; the ugliness is intentional and Epic 9 fixes it). | ⬜ |
+| L-304 | Annotations | Labels vs annotations shown on an example (e.g. `git-sha`, owner description). | ⬜ |
 
-**Drill:** selector koji ne pogađa ništa; dupla labela koja slučajno pogađa tuđe pod-ove.
+**Drills:** a selector that matches nothing; a duplicated label that accidentally matches someone else's pods.
 
 ---
 
-## Ep 4: Konfiguracija
+## Epic 4: Configuration
 
-**Preduslov:** Modul 4 (KIA pogl. 8, 9).
+**Prerequisite:** KIA ch. 8, 9.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-401 | ConfigMap | Svi ne-tajni parametri (adrese, portovi, log level, TTL keša) iz ConfigMap-a; u manifestima servisa nema hardkodovanih vrednosti. | ⬜ |
-| L-402 | Secret | Lozinka za Postgres u Secret-u; Secret manifest nije u git-u (generiše se `make secrets` ili `kubectl create secret`). | ⬜ |
-| L-403 | env vs volume | Jedna vrednost kao env, druga kao fajl (npr. config fajl za web); dokumentovano šta se desi pri izmeni ConfigMap-e u oba slučaja. | ⬜ |
-| L-404 | Downward API | Servisi loguju ime poda, namespace i node (iz Downward API-ja). | ⬜ |
-| L-405 | Rotacija konfiguracije | Promena ConfigMap-e → kako servis dobija novu vrednost (restart? reload?); zapisano. | ⬜ |
+| L-401 | ConfigMap | All non-secret parameters (addresses, ports, log level, cache TTL) come from ConfigMaps; no hard-coded values in service manifests. | ⬜ |
+| L-402 | Secret | Postgres password in a Secret; the Secret manifest is not in git (generated by `make secrets` or `kubectl create secret`). | ⬜ |
+| L-403 | env vs volume | One value as an env var, another as a file (e.g. a config file for web); documented what happens on a ConfigMap change in both cases. | ⬜ |
+| L-404 | Downward API | Services log pod name, namespace and node (from the Downward API). | ⬜ |
+| L-405 | Config rotation | ConfigMap change → how the service gets the new value (restart? reload?); written down. | ⬜ |
 
-**Drill:** obrisan Secret → `CreateContainerConfigError`; izmena ConfigMap-e: env ne vidi promenu, mount vidi (posle kašnjenja); `subPath` mount ne vidi.
-**Pitanje epa:** zašto je Secret base64, a ne šifrovan, i šta to znači za git?
+**Drills:** deleted Secret → `CreateContainerConfigError`; ConfigMap change: env does not see it, a mount does (after a delay); a `subPath` mount does not.
+**Epic question:** why is a Secret base64-encoded rather than encrypted, and what does that mean for git?
 
 ---
 
-## Ep 5: Mreža
+## Epic 5: Networking
 
-**Preduslov:** Modul 5 (KIA pogl. 11, 12, 13).
+**Prerequisite:** KIA ch. 11, 12, 13.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-501 | ClusterIP Service-i | Svaki servis i zavisnost ima Service; adrese u ConfigMap-ama su DNS imena (`shortener.linkly.svc.cluster.local`), ne IP-ovi. | ⬜ |
-| L-502 | DNS u klasteru | Iz debug poda (`nicolaka/netshoot` ili `busybox`): `nslookup` kratkog i punog imena, objašnjen `resolv.conf` (search domeni, `ndots`). | ⬜ |
-| L-503 | Endpoints/EndpointSlice | Za Service pokazano koji pod IP-ovi su iza njega i kako se lista menja kad pod nije ready. | ⬜ |
-| L-504 | Izbor ingress controller-a | Odluka Traefik vs Gateway API (Envoy Gateway) zapisana sa razlogom (ingress-nginx je penzionisan). | ⬜ |
-| L-505 | Spoljni ulaz | `http://linkly.localhost/` → web, `/r/*` → shortener, sa host mašine, bez port-forward-a. | ⬜ |
-| L-506 | Gateway API (ako nije izabran u L-504) | Isto rutiranje preko `Gateway` + `HTTPRoute`; poređenje sa Ingress-om u 3 rečenice. | ⬜ |
-| L-507 | NetworkPolicy (opciono) | Samo shortener i worker smeju do Postgres-a; zahteva CNI koji ih sprovodi: proveri da li ih kindnet u tvojoj kind verziji sprovodi (novije verzije bi trebalo, nisam siguran), i dokaži testom da je saobraćaj stvarno blokiran. | ⬜ |
+| L-501 | ClusterIP Services | Every service and dependency has a Service; addresses in ConfigMaps are DNS names (`shortener.linkly.svc.cluster.local`), not IPs. | ⬜ |
+| L-502 | In-cluster DNS | From a debug pod (`nicolaka/netshoot` or `busybox`): `nslookup` of the short and full name; `resolv.conf` explained (search domains, `ndots`). | ⬜ |
+| L-503 | Endpoints / EndpointSlice | For a Service, show which pod IPs are behind it and how the list changes when a pod is not ready. | ⬜ |
+| L-504 | Choosing an ingress controller | Decision Traefik vs Gateway API (Envoy Gateway) written down with reasons (community ingress-nginx is retired). | ⬜ |
+| L-505 | External access | `http://linkly.localhost/` → web, `/r/*` → shortener, from the host, without port-forward. | ⬜ |
+| L-506 | Gateway API (if not chosen in L-504) | The same routing via `Gateway` + `HTTPRoute`; comparison with Ingress in 3 sentences. | ⬜ |
+| L-507 | NetworkPolicy (optional) | Only shortener and worker may reach Postgres. Requires a CNI that enforces policies: check whether kindnet in your kind version does (newer versions should, unverified), and prove with a test that traffic is actually blocked. | ⬜ |
 
-**Drill:** pogrešan selector u Service-u → prazni Endpoints → 503 na ingress-u; pogrešan `targetPort`; `headless` Service: šta vraća DNS.
+**Drills:** wrong selector in a Service → empty Endpoints → 503 at the ingress; wrong `targetPort`; `headless` Service: what DNS returns.
 
 ---
 
-## Ep 6: Deployment i rollout
+## Epic 6: Deployments and rollouts
 
-**Preduslov:** Modul 6 (KIA pogl. 14, 15).
+**Prerequisite:** KIA ch. 14, 15.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-601 | Pod → Deployment | Svi stateless servisi (web, shortener, worker, Redis) kao Deployment; goli pod manifesti obrisani. | ⬜ |
-| L-602 | Skaliranje | Shortener na 3 replike; pokazano da se zahtevi dele (ime poda u odgovoru ili logu). | ⬜ |
-| L-603 | Rolling update | v2 shortener-a (vidljiva razlika, npr. header `X-Version`); rollout uz neprekidan `curl` u petlji: 0 grešaka. `maxSurge`/`maxUnavailable` obrazloženi. | ⬜ |
-| L-604 | Rollback | Loš image → zaglavljen rollout → `kubectl rollout undo`; istorija revizija (`rollout history`). | ⬜ |
-| L-605 | Više worker replika | 3 worker replike na istom durable consumer-u: event se obrađuje tačno jednom (ili zapisano zašto ne). | ⬜ |
+| L-601 | Pod → Deployment | All stateless services (web, shortener, worker, Redis) as Deployments; bare pod manifests removed. | ⬜ |
+| L-602 | Scaling | Shortener at 3 replicas; shown that requests are spread (pod name in the response or log). | ⬜ |
+| L-603 | Rolling update | Shortener v2 (visible difference, e.g. an `X-Version` header); rollout under a continuous `curl` loop: 0 errors. `maxSurge` / `maxUnavailable` justified. | ⬜ |
+| L-604 | Rollback | Bad image → stuck rollout → `kubectl rollout undo`; revision history (`rollout history`). | ⬜ |
+| L-605 | Multiple worker replicas | 3 worker replicas on the same durable consumer: each event processed exactly once (or written down why not). | ⬜ |
 
-**Drill:** obriši pod Deployment-a → ReplicaSet ga vraća (uporedi sa Epom 1); rollout bez readiness probe → greške tokom update-a; obriši ReplicaSet ručno.
+**Drills:** delete a Deployment's pod → the ReplicaSet brings it back (compare with Epic 1); rollout without a readiness probe → errors during the update; delete the ReplicaSet by hand.
 
 ---
 
-## Ep 7: Stateful i batch workload-i
+## Epic 7: Stateful and batch workloads
 
-**Preduslov:** Modul 7 (KIA pogl. 16, 17, 18). Ep 8 (PVC) se može raditi pre ili uporedo.
+**Prerequisite:** KIA ch. 16, 17, 18. Epic 8 (PVCs) can be done before or alongside.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-701 | Postgres kao StatefulSet | Ručno pisan, headless Service, `volumeClaimTemplates`; pod ime `postgres-0` stabilno posle brisanja. | ⬜ |
-| L-702 | NATS preko Helm-a | `helm install` zvaničnog NATS chart-a sa JetStream-om; `helm template` izlaz uporeden sa ručnim Postgres StatefulSet-om (šta chart dodaje). | ⬜ |
-| L-703 | `stats-api` (Python/FastAPI) | Nov servis (Deployment + Service), web ga zove za grafikon. | ⬜ |
-| L-704 | `report` CronJob | Jednom dnevno (za test: svaki minut) čita agregate i loguje izveštaj; `concurrencyPolicy`, `successfulJobsHistoryLimit` podešeni. | ⬜ |
-| L-705 | Migracija kao Job | Šema baze se primenjuje Job-om umesto init kontejnera; zapisano šta je bolje i zašto. | ⬜ |
-| L-706 | DaemonSet (opciono) | Mali log agent po node-u; pokazano da ga ima tačno jedan po node-u, uključujući kad dodaš node. | ⬜ |
+| L-701 | Postgres as a StatefulSet | Hand-written, headless Service, `volumeClaimTemplates`; pod name `postgres-0` stays stable after deletion. | ⬜ |
+| L-702 | NATS via Helm | `helm install` of the official NATS chart with JetStream; `helm template` output compared with the hand-written Postgres StatefulSet (what the chart adds). | ⬜ |
+| L-703 | `stats-api` (Python/FastAPI) | New service (Deployment + Service); web calls it for a chart. | ⬜ |
+| L-704 | `report` CronJob | Once a day (every minute for testing) reads aggregates and logs a report; `concurrencyPolicy`, `successfulJobsHistoryLimit` set. | ⬜ |
+| L-705 | Migration as a Job | The database schema is applied by a Job instead of an init container; written down which is better and why. | ⬜ |
+| L-706 | DaemonSet (optional) | A small log agent per node; shown there is exactly one per node, including after adding a node. | ⬜ |
 
-**Drill:** obriši `postgres-0` → isto ime, isti PVC; Job koji pada → `backoffLimit`; CronJob koji traje duže od intervala.
+**Drills:** delete `postgres-0` → same name, same PVC; a failing Job → `backoffLimit`; a CronJob that runs longer than its interval.
 
 ---
 
-## Ep 8: Trajni podaci
+## Epic 8: Persistent data
 
-**Preduslov:** Modul 8 (KIA pogl. 10).
+**Prerequisite:** KIA ch. 10.
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-801 | PVC za Postgres i NATS | Podaci preživljavaju brisanje poda i StatefulSet-a (ali ne PVC-a); provereno. | ⬜ |
-| L-802 | StorageClass na kind-u | Objašnjeno koji provisioner kind koristi, gde fizički leže podaci (na kom node kontejneru) i šta `reclaimPolicy` radi. | ⬜ |
-| L-803 | Bez PVC-a | Isti Postgres sa `emptyDir` → brisanje poda briše podatke; uporedno zapisano. | ⬜ |
+| L-801 | PVCs for Postgres and NATS | Data survives deleting the pod and the StatefulSet (but not the PVC); verified. | ⬜ |
+| L-802 | StorageClass on kind | Explained which provisioner kind uses, where the data physically lives (on which node container) and what `reclaimPolicy` does. | ⬜ |
+| L-803 | Without a PVC | The same Postgres with `emptyDir` → deleting the pod deletes the data; compared side by side. | ⬜ |
 
 ---
 
-## Ep 9: Van knjige (posle modula 1–8)
+## Epic 9: Packaging and operations (beyond the book)
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-901 | Kustomize | `deploy/base` + `overlays/dev`, `overlays/prod` (replike, resursi, tag); kopije iz L-303 obrisane. | ⬜ |
-| L-902 | Sopstveni Helm chart | Chart za linkly servise; `values-dev.yaml` / `values-prod.yaml`; `helm upgrade` i `helm rollback` isprobani. | ⬜ |
-| L-903 | HPA | metrics-server na kind-u; HPA za shortener po CPU; load test (`hey` ili `k6`) pokazuje skaliranje gore i dole. | ⬜ |
-| L-904 | RBAC | ServiceAccount za worker sa minimalnim pravima; pokazano šta default SA sme, a šta ne (`kubectl auth can-i --as`). | ⬜ |
-| L-905 | Observability (opciono) | Prometheus metrike iz bar jednog servisa, kube-prometheus-stack chart, jedan Grafana dashboard. | ⬜ |
-| L-906 | Lokalni dev loop (opciono) | Tilt ili Skaffold: izmena koda → novi pod bez ručnog build/load/apply. | ⬜ |
+| L-901 | Kustomize | `deploy/base` + `overlays/dev`, `overlays/prod` (replicas, resources, tag); copies from L-303 removed. | ⬜ |
+| L-902 | Own Helm chart | Chart for the linkly services; `values-dev.yaml` / `values-prod.yaml`; `helm upgrade` and `helm rollback` tried out. | ⬜ |
+| L-903 | HPA | metrics-server on kind; HPA for shortener on CPU; a load test (`hey` or `k6`) shows scaling up and down. | ⬜ |
+| L-904 | RBAC | ServiceAccount for the worker with minimal permissions; shown what the default SA may and may not do (`kubectl auth can-i --as`). | ⬜ |
+| L-905 | Observability (optional) | Prometheus metrics from at least one service, kube-prometheus-stack chart, one Grafana dashboard. | ⬜ |
+| L-906 | Local dev loop (optional) | Tilt or Skaffold: code change → new pod without manual build/load/apply. | ⬜ |
 
 ---
 
-## Ep 10: TLS i mTLS
+## Epic 10: TLS and mTLS
 
-**Cilj:** razumeti lanac poverenja (CA → sertifikat → SAN → verifikacija) i mTLS, prvo na PKI-ju samog klastera, pa ručno na svojim servisima, pa automatizovano (cert-manager, service mesh). Ovo je realna produkciona potreba, ne opciono.
-**Preduslov:** L-1001 posle modula 1; L-1002…1006 posle Epa 5 (Service DNS imena = SAN); L-1007…1009 posle Epa 9 (Helm).
+**Goal:** understand the chain of trust (CA → certificate → SAN → verification) and mTLS: first on the cluster's own PKI, then by hand on the services, then automated (cert-manager, service mesh).
+**Prerequisite:** L-1001 after KIA ch. 3–4; L-1002…1006 after Epic 5 (Service DNS names = SANs); L-1007…1009 after Epic 9 (Helm).
 
-| ID | Tiket | DoD | Status |
+| ID | Ticket | DoD | Status |
 |---|---|---|---|
-| L-1001 | Anatomija PKI-ja klastera | Za kubeconfig klijentski sertifikat, `apiserver.crt` i `apiserver-kubelet-client.crt` (u kind node-u, `/etc/kubernetes/pki`): subject, issuer, SAN, rok; ko kome dokazuje identitet; nacrtan lanac poverenja. Objašnjeno kako CN/O iz kubeconfig sertifikata postaju korisnik/grupa za RBAC. | ⬜ |
-| L-1002 | Sopstveni CA ručno | Root CA + server sertifikat za shortener sa SAN = DNS ime Service-a (kratko i puno ime), `openssl` (ili `step`/`cfssl`); objašnjeno zašto CN nije dovoljan i šta je SAN. Ključevi van git-a. | ⬜ |
-| L-1003 | TLS na ingress-u | `https://linkly.localhost` sa sertifikatom iz L-1002 u Secret-u tipa `kubernetes.io/tls`; browser/`curl` veruje tek uz uvezen CA (`--cacert`). | ⬜ |
-| L-1004 | Servis-servis TLS ručno | web → shortener preko HTTPS-a; klijent ima CA (ConfigMap) i proverava server sertifikat. Zapisane tačne poruke greške za: pogrešan SAN, istekao sertifikat, nepoznat CA. | ⬜ |
-| L-1005 | mTLS ručno | Shortener traži klijentski sertifikat; samo web i stats-api imaju sertifikat potpisan CA-om; `curl` bez njega pada na handshake-u. Konfiguracija u sva tri jezika (Go `tls.Config`, Node `https`/`tls`, Python `ssl`). | ⬜ |
-| L-1006 | TLS prema zavisnostima | Postgres sa `sslmode=verify-full`; NATS sa TLS-om (i opciono klijentskim sertifikatima). | ⬜ |
-| L-1007 | cert-manager | Ručni CA zamenjen cert-manager-om (CA `Issuer`), sertifikati kao `Certificate` objekti sa automatskom obnovom. Drill: kratak rok → posmatraj rotaciju; ko primeti novi sertifikat (env ne, mount da, proces možda tek posle reload-a). | ⬜ |
-| L-1008 | Service mesh mTLS | Linkerd (ili Istio ambient) uključi mTLS između pod-ova bez izmene koda; poređenje sa L-1005: šta je mesh preuzeo, gde živi sertifikat (sidecar / node proxy), šta aplikacija više ne vidi, kako se proverava da je saobraćaj zaista šifrovan. | ⬜ |
-| L-1009 | Rotacija i istek | Šta se desi kad istekne leaf, a šta kad istekne CA; rotacija CA bez prekida (bundle starog i novog CA). | ⬜ |
+| L-1001 | Anatomy of the cluster PKI | For the kubeconfig client certificate, `apiserver.crt` and `apiserver-kubelet-client.crt` (in the kind node, `/etc/kubernetes/pki`): subject, issuer, SAN, validity; who proves identity to whom; chain of trust drawn. Explained how CN/O of the kubeconfig certificate become user/group for RBAC. | ⬜ |
+| L-1002 | Own CA by hand | Root CA + server certificate for shortener with SAN = the Service DNS name (short and full), using `openssl` (or `step` / `cfssl`); explained why CN is not enough and what a SAN is. Keys stay out of git. | ⬜ |
+| L-1003 | TLS at the ingress | `https://linkly.localhost` with the certificate from L-1002 in a `kubernetes.io/tls` Secret; browser / `curl` trust it only with the CA imported (`--cacert`). | ⬜ |
+| L-1004 | Service-to-service TLS by hand | web → shortener over HTTPS; the client has the CA (ConfigMap) and verifies the server certificate. Exact error messages recorded for: wrong SAN, expired certificate, unknown CA. | ⬜ |
+| L-1005 | mTLS by hand | Shortener requires a client certificate; only web and stats-api have a certificate signed by the CA; `curl` without one fails the handshake. Configuration in all three languages (Go `tls.Config`, Node `https` / `tls`, Python `ssl`). | ⬜ |
+| L-1006 | TLS to dependencies | Postgres with `sslmode=verify-full`; NATS with TLS (optionally with client certificates). | ⬜ |
+| L-1007 | cert-manager | The hand-made CA replaced by cert-manager (CA `Issuer`), certificates as `Certificate` objects with automatic renewal. Drill: short validity → watch the rotation; who notices the new certificate (env no, mount yes, process maybe only after a reload). | ⬜ |
+| L-1008 | Service mesh mTLS | Linkerd (or Istio ambient) enables mTLS between pods without code changes; compared with L-1005: what the mesh took over, where the certificate lives (sidecar / node proxy), what the application no longer sees, how to verify traffic is really encrypted. | ⬜ |
+| L-1009 | Rotation and expiry | What happens when a leaf expires vs when the CA expires; rotating the CA without downtime (bundle of old and new CA). | ⬜ |
 
-**Drill:** pogrešan SAN; istekao sertifikat; klijent bez CA; server šalje leaf bez intermediate-a; mTLS klijent bez sertifikata; sertifikat rotiran, a proces drži stari u memoriji.
-**Pitanje epa:** ko u svakoj vezi dokazuje identitet kome, čime (koji sertifikat, koji CA) i gde to vidim (`openssl s_client`, logovi, k9s)?
+**Drills:** wrong SAN; expired certificate; client without the CA; server sending a leaf without the intermediate; mTLS client without a certificate; rotated certificate while the process keeps the old one in memory.
+**Epic question:** in every connection, who proves identity to whom, with what (which certificate, which CA), and where can I see it (`openssl s_client`, logs, k9s)?
 
 ---
 
-## Zatvaranje
+## Done when
 
-Kad su epovi 0–8 i 10 gotovi: `retro.md` u vault-u (`projects/linkly/`), mehanizmi iz drill-ova u `Kubernetes/_Pitfalls - Kubernetes.md`, recap prebačen u Done.
+Epics 0–8 and 10 are complete; Epic 9 is a bonus.
