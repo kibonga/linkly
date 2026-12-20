@@ -21,6 +21,7 @@ One entry per drill. The goal is pattern recognition: which symptom in `k9s` / `
 - Phase 4: deleted Secret → `CreateContainerConfigError`; ConfigMap change: env vs mount (who sees the change).
 - Phase 5: wrong selector in a Service → empty Endpoints → 503; wrong port / targetPort.
 - Phase 6: rollout with a bad image → stuck rollout, `kubectl rollout undo`; `kubectl delete pod` on a Deployment (it comes back).
+- Phase 6 (with L-603), **known bug, fix after measuring**: clicks lost on shutdown. The shortener publishes click events from a goroutine that `main` does not wait for; on SIGTERM, `srv.Shutdown` waits only for HTTP handlers (which already returned the 302), so in-flight publishes are cut off when the process exits. Drill: generate steady click load, run `kubectl rollout restart deployment/shortener`, compare clicks sent vs `clicks_total`. Then fix (`sync.WaitGroup` around publish goroutines, waited on after `srv.Shutdown` and before `nc.Drain`), measure again, and record both numbers.
 - Phase 7–8: deleting the Postgres pod with and without a PVC.
 - Phase 10: wrong SAN, expired certificate, unknown CA, missing intermediate, mTLS client without a certificate, rotated certificate the process doesn't pick up.
 
