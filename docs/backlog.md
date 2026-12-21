@@ -18,15 +18,15 @@ Conventions:
 | ID | Ticket | DoD | Status |
 |---|---|---|---|
 | L-001 | Repo skeleton | Directories `services/{shortener,web,analytics-worker}`, `deploy/`, `kind/`; a `Makefile` with empty `build`, `up`, `down` targets. | ✅ |
-| L-002 | Service contracts | `docs/contracts.md`: shortener HTTP API (`POST /api/links`, `GET /r/{code}`, `GET /api/links/{code}`), click event format (JSON fields), NATS subject. Written before any code. | ⬜ |
-| L-003 | `shortener` (Go) | `POST /api/links` returns a code; `GET /r/{code}` returns `302`; data in Postgres; Redis cache for redirects (cache-aside); `/healthz` and `/ready`; all settings from env vars. | ⬜ |
-| L-004 | Click event from shortener | Every redirect publishes an event to NATS JetStream; the redirect neither waits nor fails when NATS is unavailable (it logs the error). | ⬜ |
-| L-005 | `analytics-worker` (Python) | Durable JetStream consumer; writes click counts per code per day to Postgres; acks only after the write; `/healthz` and `/ready` on a small HTTP port. | ⬜ |
+| L-002 | Service contracts | `docs/contracts.md`: shortener HTTP API (`POST /api/links`, `GET /r/{code}`, `GET /api/links/{code}`), click event format (JSON fields), NATS subject. Written before any code. | ✅ |
+| L-003 | `shortener` (Go) | `POST /api/links` returns a code; `GET /r/{code}` returns `302`; data in Postgres; Redis cache for redirects (cache-aside); `/healthz` and `/ready`; all settings from env vars. | ✅ |
+| L-004 | Click event from shortener | Every redirect publishes an event to NATS JetStream; the redirect neither waits nor fails when NATS is unavailable (it logs the error). | ✅ |
+| L-005 | `analytics-worker` (Python) | Durable JetStream consumer; writes click counts per code per day to Postgres; acks only after the write; `/healthz` and `/ready` on a small HTTP port. | ✅ |
 | L-006 | `web` (Node/TS) | Form to shorten a link (calls shortener), page with click counts; shortener address from env; `/healthz` and `/ready`. | ⬜ |
-| L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | ⬜ |
-| L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. | ⬜ |
-| L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | ⬜ |
-| L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | ⬜ |
+| L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | 🔄 |
+| L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. A one-shot `nats-init` service creates the `LINKLY_CLICKS` stream (and the `analytics-worker` consumer) before the apps start; `ensureStream` / `ensure_stream` are removed from the services and `contracts.md` updated. | ⬜ |
+| L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | 🔄 |
+| L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | 🔄 |
 
 **Hints:**
 - L-003: Go's standard `net/http` is enough (Go 1.22+ has method and path parameter patterns); `pgx` for Postgres, `go-redis`, `nats.go`.
