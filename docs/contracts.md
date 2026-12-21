@@ -95,7 +95,7 @@ No IP, User-Agent or referer: counting clicks per day does not need them, and no
 | Consumer | durable pull consumer `analytics-worker`, explicit ack, `max_deliver` 5 |
 | Publish header | `Nats-Msg-Id: <event_id>` (JetStream drops duplicates within its dedup window) |
 
-The stream is created idempotently by whichever service starts first (shortener on publish side, worker on consume side), with the same settings.
+The stream and the consumer are created before the services start, by a one-shot `nats-init` step (in `docker-compose.yaml`; a Job in Kubernetes later). The services never create or change them: the shortener only publishes to the subject, the worker only binds to the existing consumer. This keeps the definition in one place and the services without permission to manage streams.
 
 ## Delivery semantics
 
@@ -132,7 +132,7 @@ CREATE TABLE IF NOT EXISTS processed_events (
 );
 ```
 
-In Epic 0 each service creates its own tables on startup. Epic 7 (L-705) moves this to a migration Job.
+The schema lives in `deploy/sql/001_init.sql` and is applied by a one-shot `db-init` step before the services start (in `docker-compose.yaml`; a Job in Kubernetes later). The services never create or change tables. L-705 replaces the plain SQL file with a migration tool that tracks applied versions.
 
 ## Configuration (environment variables)
 

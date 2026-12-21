@@ -24,7 +24,7 @@ Conventions:
 | L-005 | `analytics-worker` (Python) | Durable JetStream consumer; writes click counts per code per day to Postgres; acks only after the write; `/healthz` and `/ready` on a small HTTP port. | ✅ |
 | L-006 | `web` (Node/TS) | Form to shorten a link (calls shortener), page with click counts; shortener address from env; `/healthz` and `/ready`. | ⬜ |
 | L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | 🔄 |
-| L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. A one-shot `nats-init` service creates the `LINKLY_CLICKS` stream (and the `analytics-worker` consumer) before the apps start; `ensureStream` / `ensure_stream` are removed from the services and `contracts.md` updated. | ⬜ |
+| L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. One-shot `db-init` (applies `deploy/sql/001_init.sql`) and `nats-init` (creates the `LINKLY_CLICKS` stream and the `analytics-worker` consumer) run before the apps start; schema and stream creation are removed from the services and `contracts.md` updated. | 🔄 |
 | L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | 🔄 |
 | L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | 🔄 |
 

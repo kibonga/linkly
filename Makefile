@@ -1,23 +1,41 @@
-# linkly Makefile. Targets are stubs until the tickets that fill them:
-#   build -> L-007 (Dockerfiles), up/down -> L-008 (docker compose).
+# linkly Makefile. Local stack: docker compose (L-008). Cluster: kind (L-101).
 
 CLUSTER := linkly
 
 # These targets are commands, not files: without .PHONY, a file or directory
 # named e.g. "build" would make `make build` think it is already up to date.
-.PHONY: help build up down cluster-up cluster-down
+.PHONY: help build up down clean ps logs psql redis nats cluster-up cluster-down
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
 
-build: ## Build service images (L-007)
-	@echo "TODO(L-007): build images"
+build: ## Build service images
+	docker compose build
 
-up: ## Start the stack locally with docker compose (L-008)
-	@echo "TODO(L-008): docker compose up"
+up: ## Start the local stack (builds images if needed)
+	docker compose up -d --build --wait shortener analytics-worker
+	docker compose ps
 
-down: ## Stop the local stack (L-008)
-	@echo "TODO(L-008): docker compose down"
+down: ## Stop the local stack (keeps Postgres and NATS data)
+	docker compose down
+
+clean: ## Stop the local stack and delete its data volumes
+	docker compose down -v
+
+ps: ## Show stack containers
+	docker compose ps -a
+
+logs: ## Follow logs of the app services
+	docker compose logs -f shortener analytics-worker
+
+psql: ## Open psql in the Postgres container
+	docker compose exec postgres psql -U linkly -d linkly
+
+redis: ## Open redis-cli in the Redis container
+	docker compose exec redis redis-cli
+
+nats: ## Open a nats-box shell connected to the stack's NATS
+	docker compose run --rm --entrypoint sh nats-init
 
 cluster-up: ## Create the kind cluster (L-101)
 	kind create cluster --name $(CLUSTER) --config kind/kind-config.yaml

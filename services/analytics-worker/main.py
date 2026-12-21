@@ -13,28 +13,12 @@ import sys
 
 import nats
 from aiohttp import web
-from nats.js.api import ConsumerConfig, StorageType, StreamConfig
-from nats.js.errors import BadRequestError
 from psycopg_pool import AsyncConnectionPool
 
 STREAM = "LINKLY_CLICKS"
-SUBJECT = "linkly.clicks"
 DURABLE = "analytics-worker"
 RETRY_WAIT = 2  # seconds between startup retries
 FETCH_TIMEOUT = 1  # seconds; also bounds how long shutdown waits for the fetch loop
-
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS daily_clicks (
-    code   VARCHAR(16) NOT NULL,
-    day    DATE        NOT NULL,
-    count  BIGINT      NOT NULL DEFAULT 0,
-    PRIMARY KEY (code, day)
-);
-CREATE TABLE IF NOT EXISTS processed_events (
-    event_id      UUID        PRIMARY KEY,
-    processed_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-"""
 
 log = logging.getLogger("analytics-worker")
 
@@ -77,7 +61,7 @@ class Worker:
         self.sub = None  # pull subscription, closed before draining the connection
         self.stop = asyncio.Event()
         self.shutting_down = False
-        self.consuming = False  # true once schema, stream and consumer are in place
+        self.consuming = False  # true once bound to the consumer
 
     # --- health -------------------------------------------------------------
 
@@ -123,26 +107,6 @@ class Worker:
             reconnect_time_wait=RETRY_WAIT,
         )
 
-    async def ensure_schema(self) -> None:
-        async with self.pool.connection() as conn:
-            await conn.execute(SCHEMA)
-
-    async def ensure_stream(self) -> None:
-        # Same settings as the shortener: whichever service starts first creates it.
-        config = StreamConfig(
-            name=STREAM,
-            subjects=[SUBJECT],
-            storage=StorageType.FILE,
-            max_age=7 * 24 * 3600,
-        )
-        js = self.nc.jetstream()
-        try:
-            await js.add_stream(config)
-        except BadRequestError:
-            await js.update_stream(config)  # exists with different settings
-
-    # --- consuming ----------------------------------------------------------
-
     async def handle(self, msg) -> None:
         try:
             event = json.loads(msg.data)
@@ -184,12 +148,9 @@ class Worker:
 
     async def consume(self) -> None:
         js = self.nc.jetstream()
-        self.sub = await js.pull_subscribe(
-            SUBJECT,
-            durable=DURABLE,
-            stream=STREAM,
-            config=ConsumerConfig(ack_wait=30, max_deliver=5),
-        )
+        # Bind to the existing durable consumer. Stream and consumer are created by
+        # nats-init (docker-compose.yaml), not by this service.
+        self.sub = await js.pull_subscribe_bind(durable=DURABLE, stream=STREAM)
         self.consuming = True
         log.info("consuming", extra={"fields": {"stream": STREAM, "durable": DURABLE}})
         while not self.stop.is_set():
@@ -207,10 +168,6 @@ class Worker:
     async def run(self) -> None:
         await self.pool.open(wait=False)
         if not await self.retry("connect nats", self.connect_nats):
-            return
-        if not await self.retry("ensure schema", self.ensure_schema):
-            return
-        if not await self.retry("ensure stream", self.ensure_stream):
             return
         await self.retry("consume", self.consume)
 

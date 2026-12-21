@@ -1,0 +1,118 @@
+# Local stack for linkly (ticket L-008). Start with `make up`, stop with `make down`.
+# Development only: the credentials below are throwaway values, not secrets.
+# web (L-006) is added here once it exists.
+
+name: linkly
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: linkly
+      POSTGRES_PASSWORD: linkly
+      POSTGRES_DB: linkly
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U linkly -d linkly"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  nats:
+    image: nats:2-alpine
+    # -js: enable JetStream; -sd: where streams are stored; -m: monitoring port (healthz).
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    volumes:
+      - natsdata:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:8222/healthz?js-enabled-only=true"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  # One-shot: applies the SQL schema, then exits. The services never create tables.
+  db-init:
+    image: postgres:17-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: linkly
+    volumes:
+      - ./deploy/sql:/sql:ro
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-h", "postgres", "-U", "linkly", "-d", "linkly"]
+    command: ["-f", "/sql/001_init.sql"]
+
+  # One-shot: creates the stream and the worker's durable consumer, then exits.
+  # The services only use them; they never create or change them.
+  nats-init:
+    image: natsio/nats-box:latest
+    depends_on:
+      nats:
+        condition: service_healthy
+    environment:
+      NATS_URL: nats://nats:4222
+    entrypoint: ["sh", "-ec"]
+    command:
+      - |
+        nats stream info LINKLY_CLICKS >/dev/null 2>&1 || \
+          nats stream add LINKLY_CLICKS --subjects linkly.clicks --storage file \
+            --retention limits --max-age 7d --defaults
+        nats consumer info LINKLY_CLICKS analytics-worker >/dev/null 2>&1 || \
+          nats consumer add LINKLY_CLICKS analytics-worker --pull --filter linkly.clicks \
+            --ack explicit --wait 30s --max-deliver 5 --deliver all --defaults
+        echo "stream and consumer ready"
+
+  shortener:
+    build: services/shortener
+    image: linkly/shortener:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      nats-init:
+        condition: service_completed_successfully
+    environment:
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://linkly:linkly@postgres:5432/linkly?sslmode=disable
+      REDIS_ADDR: redis:6379
+      NATS_URL: nats://nats:4222
+      CACHE_TTL_SECONDS: "3600"
+      PUBLIC_BASE_URL: http://localhost:8080
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  analytics-worker:
+    build: services/analytics-worker
+    image: linkly/analytics-worker:dev
+    depends_on:
+      postgres:
+        condition: service_healthy
+      db-init:
+        condition: service_completed_successfully
+      nats-init:
+        condition: service_completed_successfully
+    environment:
+      HTTP_ADDR: ":8081"
+      DATABASE_URL: postgres://linkly:linkly@postgres:5432/linkly?sslmode=disable
+      NATS_URL: nats://nats:4222
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:8081:8081"
+
+volumes:
+  pgdata:
+  natsdata:

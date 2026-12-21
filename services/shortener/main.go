@@ -32,7 +32,7 @@ const (
 	codeLen      = 7
 	codeAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 	maxURLLen    = 2048
-	streamName   = "LINKLY_CLICKS"
+	// The LINKLY_CLICKS stream that captures this subject is created by nats-init, not here.
 	clickSubject = "linkly.clicks"
 )
 
@@ -97,8 +97,6 @@ func main() {
 	}
 
 	s := &server{cfg: cfg, log: log, db: db, cache: cache, js: js}
-	go s.ensureSchema(ctx)
-	go s.ensureStream(ctx)
 
 	srv := &http.Server{Addr: cfg.httpAddr, Handler: s.routes(), ReadHeaderTimeout: 5 * time.Second}
 	go func() {
@@ -264,7 +262,7 @@ func (s *server) getLink(w http.ResponseWriter, r *http.Request) {
 	}
 	days := []day{}
 	var total int64
-	// daily_clicks is owned by analytics-worker and may not exist yet.
+	// daily_clicks is written by analytics-worker; a failure here degrades to zero counts.
 	rows, err := s.db.Query(r.Context(),
 		`SELECT to_char(day, 'YYYY-MM-DD'), count FROM daily_clicks WHERE code = $1 ORDER BY day`, code)
 	if err == nil {
@@ -287,47 +285,6 @@ func (s *server) getLink(w http.ResponseWriter, r *http.Request) {
 		"clicks_total":  total,
 		"clicks_by_day": days,
 	})
-}
-
-// ensureSchema creates the shortener's table, retrying until Postgres is up.
-// Moves to a migration Job in L-705.
-func (s *server) ensureSchema(ctx context.Context) {
-	retry(ctx, s.log, "create schema", func() error {
-		_, err := s.db.Exec(ctx, `CREATE TABLE IF NOT EXISTS links (
-			code       VARCHAR(16) PRIMARY KEY,
-			url        TEXT        NOT NULL,
-			created_at TIMESTAMPTZ NOT NULL DEFAULT now())`)
-		return err
-	})
-}
-
-// ensureStream creates the click stream idempotently (same settings as the worker).
-func (s *server) ensureStream(ctx context.Context) {
-	retry(ctx, s.log, "create stream", func() error {
-		_, err := s.js.CreateOrUpdateStream(ctx, jetstream.StreamConfig{
-			Name:     streamName,
-			Subjects: []string{clickSubject},
-			Storage:  jetstream.FileStorage,
-			MaxAge:   7 * 24 * time.Hour,
-		})
-		return err
-	})
-}
-
-func retry(ctx context.Context, log *slog.Logger, what string, fn func() error) {
-	for {
-		err := fn()
-		if err == nil {
-			log.Info(what + ": done")
-			return
-		}
-		log.Warn(what+": retrying", "err", err)
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(2 * time.Second):
-		}
-	}
 }
 
 func (s *server) fail(w http.ResponseWriter, msg string, err error) {
