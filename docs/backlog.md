@@ -47,7 +47,7 @@ Conventions:
 | L-101 | kind cluster `linkly` | `kind/kind-config.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ✅ |
 | L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ✅ |
 | L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ✅ |
-| L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ⬜ |
+| L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ✅ |
 | L-105 | Services as bare Pods | 3 hand-written Pod manifests; `kubectl port-forward` to web, the full flow works. | ⬜ |
 | L-106 | Exploring with k9s | For one pod: `describe` (events), logs, shell (`s`), which node it runs on; on the node (`docker exec` into the kind node) find the container with `crictl ps`. | ⬜ |
 

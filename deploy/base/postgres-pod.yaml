@@ -1,0 +1,27 @@
+# Postgres as a bare Pod (ticket L-104). Temporary on purpose:
+# - no Service: clients use the pod IP, which changes when the pod is recreated;
+# - no controller: if this pod is deleted, nothing brings it back;
+# - no volume: data lives in the container's writable layer and dies with the pod;
+# - plain-text password in env: dev-only value, same as docker-compose (Secrets in Epic 4).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres
+  namespace: linkly
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: linkly
+spec:
+  containers:
+    - name: postgres
+      image: postgres:17-alpine
+      env:
+        - name: POSTGRES_USER
+          value: linkly
+        - name: POSTGRES_PASSWORD
+          value: linkly
+        - name: POSTGRES_DB
+          value: linkly
+      ports:
+        - name: postgres
+          containerPort: 5432
