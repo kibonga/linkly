@@ -1,0 +1,8 @@
+# Namespace for everything linkly runs in the cluster (ticket L-103).
+# Every later manifest sets `metadata.namespace: linkly`.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: linkly
+  labels:
+    app.kubernetes.io/part-of: linkly

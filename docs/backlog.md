@@ -23,10 +23,10 @@ Conventions:
 | L-004 | Click event from shortener | Every redirect publishes an event to NATS JetStream; the redirect neither waits nor fails when NATS is unavailable (it logs the error). | ✅ |
 | L-005 | `analytics-worker` (Python) | Durable JetStream consumer; writes click counts per code per day to Postgres; acks only after the write; `/healthz` and `/ready` on a small HTTP port. | ✅ |
 | L-006 | `web` (Node/TS) | Form to shorten a link (calls shortener), page with click counts; shortener address from env; `/healthz` and `/ready`. | ✅ |
-| L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | 🔄 |
+| L-007 | Dockerfile per service | Multi-stage build; Go image < 30 MB; does not run as root (`USER`); `docker images` output recorded in the PR/commit. | ✅ |
 | L-008 | `docker-compose.yaml` | `make up` starts Postgres, Redis, NATS and the 3 services; the full flow works: shorten a link → open `/r/{code}` → click count goes up in web. One-shot `db-init` (applies `deploy/sql/001_init.sql`) and `nats-init` (creates the `LINKLY_CLICKS` stream and the `analytics-worker` consumer) run before the apps start; schema and stream creation are removed from the services and `contracts.md` updated. | ✅ |
-| L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | 🔄 |
-| L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | 🔄 |
+| L-009 | Graceful shutdown | On SIGTERM every service stops accepting new requests, finishes in-flight ones and exits with 0 in < 10 s. Verified with `docker stop` + `docker logs`. | ✅ |
+| L-010 | Health semantics | `/healthz` = process is alive (does not check dependencies); `/ready` = able to serve (Postgres/NATS reachable). Verified: stop Postgres in compose → `/ready` 503, `/healthz` 200. | ✅ |
 
 **Hints:**
 - L-003: Go's standard `net/http` is enough (Go 1.22+ has method and path parameter patterns); `pgx` for Postgres, `go-redis`, `nats.go`.
@@ -46,7 +46,7 @@ Conventions:
 |---|---|---|---|
 | L-101 | kind cluster `linkly` | `kind/kind-config.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ✅ |
 | L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ✅ |
-| L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ⬜ |
+| L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ✅ |
 | L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ⬜ |
 | L-105 | Services as bare Pods | 3 hand-written Pod manifests; `kubectl port-forward` to web, the full flow works. | ⬜ |
 | L-106 | Exploring with k9s | For one pod: `describe` (events), logs, shell (`s`), which node it runs on; on the node (`docker exec` into the kind node) find the container with `crictl ps`. | ⬜ |

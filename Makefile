@@ -5,7 +5,7 @@ IMAGES  := linkly/shortener:dev linkly/analytics-worker:dev linkly/web:dev
 
 # These targets are commands, not files: without .PHONY, a file or directory
 # named e.g. "build" would make `make build` think it is already up to date.
-.PHONY: help build up down clean ps logs psql redis nats cluster-up cluster-down kind-load
+.PHONY: help build up down clean ps logs psql redis nats cluster-up cluster-down kind-load apply
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -46,3 +46,6 @@ cluster-down: ## Delete the kind cluster
 
 kind-load: build ## Copy app images into every kind node's containerd (L-102)
 	kind load docker-image --name $(CLUSTER) $(IMAGES)
+
+apply: ## Apply the hand-written manifests in deploy/base to the kind cluster
+	kubectl --context kind-$(CLUSTER) apply -f deploy/base/
