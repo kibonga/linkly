@@ -1,10 +1,11 @@
 # linkly Makefile. Local stack: docker compose (L-008). Cluster: kind (L-101).
 
 CLUSTER := linkly
+IMAGES  := linkly/shortener:dev linkly/analytics-worker:dev linkly/web:dev
 
 # These targets are commands, not files: without .PHONY, a file or directory
 # named e.g. "build" would make `make build` think it is already up to date.
-.PHONY: help build up down clean ps logs psql redis nats cluster-up cluster-down
+.PHONY: help build up down clean ps logs psql redis nats cluster-up cluster-down kind-load
 
 help: ## List targets
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
@@ -42,3 +43,6 @@ cluster-up: ## Create the kind cluster (L-101)
 
 cluster-down: ## Delete the kind cluster
 	kind delete cluster --name $(CLUSTER)
+
+kind-load: build ## Copy app images into every kind node's containerd (L-102)
+	kind load docker-image --name $(CLUSTER) $(IMAGES)

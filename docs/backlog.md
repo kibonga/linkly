@@ -45,7 +45,7 @@ Conventions:
 | ID | Ticket | DoD | Status |
 |---|---|---|---|
 | L-101 | kind cluster `linkly` | `kind/kind-config.yaml` with 1 control-plane + 2 worker nodes and `extraPortMappings` for 80/443; `kind get clusters` shows `linkly`; context `kind-linkly`. | ✅ |
-| L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ⬜ |
+| L-102 | Images into the cluster | `make kind-load` loads all images; the commit message explains why `imagePullPolicy` and the `:latest` tag cause trouble. | ✅ |
 | L-103 | Namespace `linkly` | Namespace manifest; k9s set up to show it (`:ns`). | ⬜ |
 | L-104 | Dependencies as bare Pods | Postgres, Redis, NATS as Pods (temporarily, no Services): addressed by pod IP, with a note on why that is fragile. | ⬜ |
 | L-105 | Services as bare Pods | 3 hand-written Pod manifests; `kubectl port-forward` to web, the full flow works. | ⬜ |
@@ -177,6 +177,7 @@ Conventions:
 | L-904 | RBAC | ServiceAccount for the worker with minimal permissions; shown what the default SA may and may not do (`kubectl auth can-i --as`). | ⬜ |
 | L-905 | Observability (optional) | Prometheus metrics from at least one service, kube-prometheus-stack chart, one Grafana dashboard. | ⬜ |
 | L-906 | Local dev loop (optional) | Tilt or Skaffold: code change → new pod without manual build/load/apply. | ⬜ |
+| L-907 | Local image registry | A registry container next to kind (e.g. `localhost:5001`) that the nodes pull from, replacing `make kind-load`: images pushed with a unique tag (git SHA), pods reference `localhost:5001/linkly/<svc>:<sha>`, events show `Pulling` / `Successfully pulled` only on the node the pod was scheduled to. Explained how this differs from `kind load` (push to one place, nodes pull lazily, like a real registry) and why containerd on the nodes needs extra configuration to reach it (may require recreating the cluster). | ⬜ |
 
 ---
 
