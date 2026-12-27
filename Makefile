@@ -13,7 +13,7 @@ build: ## Build service images
 	docker compose build
 
 up: ## Start the local stack (builds images if needed)
-	docker compose up -d --build --wait shortener analytics-worker
+	docker compose up -d --build --wait shortener analytics-worker web
 	docker compose ps
 
 down: ## Stop the local stack (keeps Postgres and NATS data)
@@ -26,7 +26,7 @@ ps: ## Show stack containers
 	docker compose ps -a
 
 logs: ## Follow logs of the app services
-	docker compose logs -f shortener analytics-worker
+	docker compose logs -f shortener analytics-worker web
 
 psql: ## Open psql in the Postgres container
 	docker compose exec postgres psql -U linkly -d linkly
