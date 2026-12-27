@@ -1,6 +1,5 @@
 # Local stack for linkly (ticket L-008). Start with `make up`, stop with `make down`.
 # Development only: the credentials below are throwaway values, not secrets.
-# web (L-006) is added here once it exists.
 
 name: linkly
 
@@ -112,6 +111,18 @@ services:
       LOG_LEVEL: info
     ports:
       - "127.0.0.1:8081:8081"
+
+  web:
+    build: services/web
+    image: linkly/web:dev
+    depends_on:
+      - shortener
+    environment:
+      HTTP_ADDR: ":3000"
+      SHORTENER_URL: http://shortener:8080
+      LOG_LEVEL: info
+    ports:
+      - "127.0.0.1:3000:3000"
 
 volumes:
   pgdata:
