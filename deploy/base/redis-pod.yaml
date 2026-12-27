@@ -1,0 +1,17 @@
+# Redis as a bare Pod (ticket L-104): no Service, no controller, no volume.
+# Only a cache for the shortener, so losing its data is harmless.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: redis
+  namespace: linkly
+  labels:
+    app.kubernetes.io/name: redis
+    app.kubernetes.io/part-of: linkly
+spec:
+  containers:
+    - name: redis
+      image: redis:7-alpine
+      ports:
+        - name: redis
+          containerPort: 6379

@@ -1,0 +1,23 @@
+# NATS with JetStream as a bare Pod (ticket L-104): no Service, no controller.
+# No volume: the store dir /data is in the container's writable layer, so the
+# stream and its messages die with the pod (PVCs in Epic 8).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: nats
+  namespace: linkly
+  labels:
+    app.kubernetes.io/name: nats
+    app.kubernetes.io/part-of: linkly
+spec:
+  containers:
+    - name: nats
+      image: nats:2-alpine
+      # Same flags as docker-compose: -js JetStream, -sd store dir, -m monitoring port.
+      # In a Pod, `args` replaces the image's CMD (compose `command`), the ENTRYPOINT stays.
+      args: ["-js", "-sd", "/data", "-m", "8222"]
+      ports:
+        - name: client
+          containerPort: 4222
+        - name: monitoring
+          containerPort: 8222
